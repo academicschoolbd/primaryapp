@@ -42,6 +42,10 @@ sealed class Screen(val route: String) {
     data object AdmitCard : Screen("admit_card")
     data object Routine : Screen("routine")
     data object Teachers : Screen("teachers")
+
+    // Teacher-only flow.
+    data object TeacherLogin : Screen("teacher_login")
+    data object TeacherPanel : Screen("teacher_panel")
 }
 
 interface BottomNavDestination {

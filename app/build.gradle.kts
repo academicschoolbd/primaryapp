@@ -20,6 +20,16 @@ android {
         vectorDrawables {
             useSupportLibrary = true
         }
+
+        // Read configuration from gradle.properties / local.properties / -P CLI flags.
+        // These end up in BuildConfig.* so the app can reference them at runtime.
+        val appsScriptUrl: String =
+            (project.findProperty("NBGPS_APPS_SCRIPT_URL") as? String).orEmpty()
+        val teacherPin: String =
+            (project.findProperty("NBGPS_TEACHER_PIN") as? String) ?: "1234"
+
+        buildConfigField("String", "APPS_SCRIPT_URL", "\"$appsScriptUrl\"")
+        buildConfigField("String", "TEACHER_PIN", "\"$teacherPin\"")
     }
 
     buildTypes {

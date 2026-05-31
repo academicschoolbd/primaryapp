@@ -6,37 +6,89 @@ import com.primaryschool.nbgps.data.model.Notice
 import com.primaryschool.nbgps.data.model.RoutineEntry
 import com.primaryschool.nbgps.data.model.SyllabusEntry
 import com.primaryschool.nbgps.data.model.Teacher
+import com.primaryschool.nbgps.data.remote.dto.SubmitNoticeRequest
+import com.primaryschool.nbgps.data.remote.dto.SubmitResultRequest
+import retrofit2.http.Body
 import retrofit2.http.GET
-import retrofit2.http.Path
+import retrofit2.http.POST
 import retrofit2.http.Query
+import retrofit2.http.Url
 
 /**
- * Backend API contract for NBGPS.
+ * Backend API contract for NBGPS, served by a Google Apps Script
+ * Web App that reads/writes a Google Sheet.
  *
- * The base URL is configured in [com.primaryschool.nbgps.di.AppModule].
- * Replace the placeholder URL with the school's real endpoint when wiring
- * up to a live backend.
+ * Every method takes the deployed script's full URL via [Url] so the
+ * caller can swap deployments without rebuilding (the URL is read from
+ * `gradle.properties` at compile time and exposed via [com.primaryschool.nbgps.di.NetworkConfig]).
+ *
+ * Endpoint reference (the same URL handles both GET and POST):
+ *
+ * | HTTP | action          | params                                    |
+ * |------|-----------------|-------------------------------------------|
+ * | GET  | notices         | —                                         |
+ * | GET  | results         | studentId? class? section? year?          |
+ * | GET  | routine         | class                                     |
+ * | GET  | syllabus        | class                                     |
+ * | GET  | teachers        | —                                         |
+ * | GET  | books           | class?                                    |
+ * | POST | addResult       | (JSON body — see SubmitResultRequest)     |
+ * | POST | addNotice       | (JSON body — see SubmitNoticeRequest)     |
  */
 interface ApiService {
 
-    @GET("notices")
-    suspend fun getNotices(): List<Notice>
+    @GET
+    suspend fun getNotices(
+        @Url url: String,
+        @Query("action") action: String = "notices"
+    ): SheetResponse<List<Notice>>
 
-    @GET("results/{studentId}")
+    @GET
     suspend fun getResults(
-        @Path("studentId") studentId: String,
+        @Url url: String,
+        @Query("action") action: String = "results",
+        @Query("studentId") studentId: String? = null,
+        @Query("className") className: String? = null,
+        @Query("section") section: String? = null,
         @Query("year") year: Int? = null
-    ): List<ExamResult>
+    ): SheetResponse<List<ExamResult>>
 
-    @GET("routine/{className}")
-    suspend fun getRoutine(@Path("className") className: String): List<RoutineEntry>
+    @GET
+    suspend fun getRoutine(
+        @Url url: String,
+        @Query("className") className: String,
+        @Query("action") action: String = "routine"
+    ): SheetResponse<List<RoutineEntry>>
 
-    @GET("syllabus/{className}")
-    suspend fun getSyllabus(@Path("className") className: String): List<SyllabusEntry>
+    @GET
+    suspend fun getSyllabus(
+        @Url url: String,
+        @Query("className") className: String,
+        @Query("action") action: String = "syllabus"
+    ): SheetResponse<List<SyllabusEntry>>
 
-    @GET("books")
-    suspend fun getBooks(@Query("class") className: String? = null): List<Book>
+    @GET
+    suspend fun getTeachers(
+        @Url url: String,
+        @Query("action") action: String = "teachers"
+    ): SheetResponse<List<Teacher>>
 
-    @GET("teachers")
-    suspend fun getTeachers(): List<Teacher>
+    @GET
+    suspend fun getBooks(
+        @Url url: String,
+        @Query("className") className: String? = null,
+        @Query("action") action: String = "books"
+    ): SheetResponse<List<Book>>
+
+    @POST
+    suspend fun submitResult(
+        @Url url: String,
+        @Body request: SubmitResultRequest
+    ): SheetResponse<Unit>
+
+    @POST
+    suspend fun submitNotice(
+        @Url url: String,
+        @Body request: SubmitNoticeRequest
+    ): SheetResponse<Unit>
 }

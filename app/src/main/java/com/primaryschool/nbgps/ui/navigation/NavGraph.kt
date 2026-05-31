@@ -16,6 +16,8 @@ import com.primaryschool.nbgps.ui.screens.profile.ProfileScreen
 import com.primaryschool.nbgps.ui.screens.quiz.QuizScreen
 import com.primaryschool.nbgps.ui.screens.results.ResultsScreen
 import com.primaryschool.nbgps.ui.screens.routine.RoutineScreen
+import com.primaryschool.nbgps.ui.screens.teacher.TeacherLoginScreen
+import com.primaryschool.nbgps.ui.screens.teacher.TeacherPanelScreen
 import com.primaryschool.nbgps.ui.screens.teachers.TeachersScreen
 import com.primaryschool.nbgps.ui.screens.textbooks.TextbooksScreen
 
@@ -57,7 +59,11 @@ fun NBGPSNavGraph(navController: NavHostController) {
             composable(Screen.Results.route) { ResultsScreen() }
             composable(Screen.Textbooks.route) { TextbooksScreen() }
             composable(Screen.Quiz.route) { QuizScreen() }
-            composable(Screen.Profile.route) { ProfileScreen() }
+            composable(Screen.Profile.route) {
+                ProfileScreen(
+                    onTeacherLogin = { navController.navigate(Screen.TeacherLogin.route) }
+                )
+            }
 
             composable(Screen.AdmitCard.route) {
                 AdmitCardScreen(onBack = { navController.popBackStack() })
@@ -67,6 +73,22 @@ fun NBGPSNavGraph(navController: NavHostController) {
             }
             composable(Screen.Teachers.route) {
                 TeachersScreen(onBack = { navController.popBackStack() })
+            }
+
+            composable(Screen.TeacherLogin.route) {
+                TeacherLoginScreen(
+                    onBack = { navController.popBackStack() },
+                    onAuthenticated = {
+                        navController.navigate(Screen.TeacherPanel.route) {
+                            // Remove the login screen from the back stack so
+                            // pressing Back returns to Profile, not to login.
+                            popUpTo(Screen.TeacherLogin.route) { inclusive = true }
+                        }
+                    }
+                )
+            }
+            composable(Screen.TeacherPanel.route) {
+                TeacherPanelScreen(onBack = { navController.popBackStack() })
             }
         }
     }

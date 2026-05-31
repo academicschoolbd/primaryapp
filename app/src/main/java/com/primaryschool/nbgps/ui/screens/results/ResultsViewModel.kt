@@ -33,7 +33,7 @@ class ResultsViewModel @Inject constructor(
     fun load(studentId: String, year: Int? = null) {
         _uiState.value = _uiState.value.copy(isLoading = true, error = null)
         viewModelScope.launch {
-            when (val res = academicRepository.getResults(studentId, year)) {
+            when (val res = academicRepository.getResults(studentId = studentId, year = year)) {
                 is NetworkResponse.Success ->
                     _uiState.value = ResultsUiState(results = res.data, isLoading = false)
                 is NetworkResponse.Error ->

@@ -14,12 +14,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,7 +38,10 @@ import com.primaryschool.nbgps.R
 import com.primaryschool.nbgps.data.model.Student
 
 @Composable
-fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
+fun ProfileScreen(
+    onTeacherLogin: () -> Unit = {},
+    viewModel: ProfileViewModel = hiltViewModel()
+) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     Column(
@@ -51,6 +56,22 @@ fun ProfileScreen(viewModel: ProfileViewModel = hiltViewModel()) {
         )
         Spacer(Modifier.height(16.dp))
         state.student?.let { IdCard(it) }
+
+        Spacer(Modifier.height(24.dp))
+        OutlinedButton(
+            onClick = onTeacherLogin,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.AdminPanelSettings,
+                contentDescription = null
+            )
+            Spacer(Modifier.height(0.dp))
+            Text(
+                text = "  শিক্ষক প্যানেল",
+                fontWeight = FontWeight.SemiBold
+            )
+        }
     }
 }
 

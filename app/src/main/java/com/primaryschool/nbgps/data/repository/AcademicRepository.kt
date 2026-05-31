@@ -8,58 +8,133 @@ import com.primaryschool.nbgps.data.model.SyllabusEntry
 import com.primaryschool.nbgps.data.model.Teacher
 import com.primaryschool.nbgps.data.remote.ApiService
 import com.primaryschool.nbgps.data.remote.NetworkResponse
+import com.primaryschool.nbgps.data.remote.dto.NoticePayload
+import com.primaryschool.nbgps.data.remote.dto.ResultPayload
+import com.primaryschool.nbgps.data.remote.dto.SubmitNoticeRequest
+import com.primaryschool.nbgps.data.remote.dto.SubmitResultRequest
+import com.primaryschool.nbgps.di.NetworkConfig
 import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Single source of truth for results, routine, syllabus, notices and
+ * Single source of truth for results, routine, syllabus, notices and the
  * teacher directory.
  *
- * Each method returns a [NetworkResponse]; on failure (no internet, no
- * backend yet, etc.) it falls back to a curated stub list so the UI
- * remains usable for demos and tests.
+ * If [NetworkConfig.appsScriptUrl] is empty (the Google Sheet backend has
+ * not been wired up yet) every read returns the bundled demo data so the
+ * UI stays usable during initial setup. Writes (e.g. teacher result
+ * entry) require a configured URL and surface a clear error otherwise.
  */
 @Singleton
 class AcademicRepository @Inject constructor(
-    private val api: ApiService
+    private val api: ApiService,
+    private val networkConfig: NetworkConfig
 ) {
 
-    suspend fun getNotices(): NetworkResponse<List<Notice>> = safeCall(
-        block = { api.getNotices() },
-        fallback = { stubNotices() }
+    // -------------------- Reads --------------------
+
+    suspend fun getNotices(): NetworkResponse<List<Notice>> = readWithFallback(
+        offlineFallback = { stubNotices() },
+        block = { url -> api.getNotices(url) }
     )
 
-    suspend fun getResults(studentId: String, year: Int? = null): NetworkResponse<List<ExamResult>> =
-        safeCall(
-            block = { api.getResults(studentId, year) },
-            fallback = { stubResults(studentId) }
+    suspend fun getResults(
+        studentId: String? = null,
+        className: String? = null,
+        section: String? = null,
+        year: Int? = null
+    ): NetworkResponse<List<ExamResult>> = readWithFallback(
+        offlineFallback = { stubResults(studentId.orEmpty()) },
+        block = { url ->
+            api.getResults(
+                url = url,
+                studentId = studentId,
+                className = className,
+                section = section,
+                year = year
+            )
+        }
+    )
+
+    suspend fun getRoutine(className: String): NetworkResponse<List<RoutineEntry>> =
+        readWithFallback(
+            offlineFallback = { stubRoutine() },
+            block = { url -> api.getRoutine(url, className) }
         )
 
-    suspend fun getRoutine(className: String): NetworkResponse<List<RoutineEntry>> = safeCall(
-        block = { api.getRoutine(className) },
-        fallback = { stubRoutine() }
+    suspend fun getSyllabus(className: String): NetworkResponse<List<SyllabusEntry>> =
+        readWithFallback(
+            offlineFallback = { stubSyllabus() },
+            block = { url -> api.getSyllabus(url, className) }
+        )
+
+    suspend fun getTeachers(): NetworkResponse<List<Teacher>> = readWithFallback(
+        offlineFallback = { stubTeachers() },
+        block = { url -> api.getTeachers(url) }
     )
 
-    suspend fun getSyllabus(className: String): NetworkResponse<List<SyllabusEntry>> = safeCall(
-        block = { api.getSyllabus(className) },
-        fallback = { stubSyllabus() }
-    )
+    // -------------------- Writes --------------------
 
-    suspend fun getTeachers(): NetworkResponse<List<Teacher>> = safeCall(
-        block = { api.getTeachers() },
-        fallback = { stubTeachers() }
-    )
+    /**
+     * Push a result entry to the Google Sheet via the Apps Script Web App.
+     *
+     * @param pin teacher PIN supplied by the Teacher Panel; the script
+     *            re-validates it server-side before writing.
+     */
+    suspend fun submitResult(
+        pin: String,
+        payload: ResultPayload
+    ): NetworkResponse<Unit> {
+        val url = networkConfig.appsScriptUrl
+        if (url.isEmpty()) {
+            return NetworkResponse.Error(
+                "Backend not configured. Set NBGPS_APPS_SCRIPT_URL in gradle.properties and rebuild."
+            )
+        }
+        return runCatching {
+            val res = api.submitResult(url, SubmitResultRequest(pin = pin, payload = payload))
+            if (res.ok) NetworkResponse.Success(Unit)
+            else NetworkResponse.Error(res.error ?: "Failed to submit result")
+        }.getOrElse { t ->
+            NetworkResponse.Error(t.message ?: "Network error", t)
+        }
+    }
 
-    private inline fun <T> safeCall(
-        block: () -> T,
-        fallback: () -> T
-    ): NetworkResponse<T> = try {
-        NetworkResponse.Success(block())
-    } catch (t: Throwable) {
-        // Provide a graceful offline fallback. ViewModels can still surface
-        // the original error message via NetworkResponse.Error if they
-        // prefer; here we prioritize a usable demo experience.
-        NetworkResponse.Success(fallback())
+    suspend fun submitNotice(
+        pin: String,
+        payload: NoticePayload
+    ): NetworkResponse<Unit> {
+        val url = networkConfig.appsScriptUrl
+        if (url.isEmpty()) {
+            return NetworkResponse.Error(
+                "Backend not configured. Set NBGPS_APPS_SCRIPT_URL in gradle.properties and rebuild."
+            )
+        }
+        return runCatching {
+            val res = api.submitNotice(url, SubmitNoticeRequest(pin = pin, payload = payload))
+            if (res.ok) NetworkResponse.Success(Unit)
+            else NetworkResponse.Error(res.error ?: "Failed to submit notice")
+        }.getOrElse { t ->
+            NetworkResponse.Error(t.message ?: "Network error", t)
+        }
+    }
+
+    // -------------------- Helpers --------------------
+
+    private suspend inline fun <T> readWithFallback(
+        crossinline offlineFallback: () -> T,
+        crossinline block: suspend (String) -> com.primaryschool.nbgps.data.remote.SheetResponse<T>
+    ): NetworkResponse<T> {
+        val url = networkConfig.appsScriptUrl
+        if (url.isEmpty()) return NetworkResponse.Success(offlineFallback())
+        return runCatching {
+            val res = block(url)
+            val payload = res.data
+            if (res.ok && payload != null) NetworkResponse.Success(payload)
+            else NetworkResponse.Success(offlineFallback())
+        }.getOrElse {
+            NetworkResponse.Success(offlineFallback())
+        }
     }
 
     // -------------------- Demo data --------------------
@@ -88,7 +163,7 @@ class AcademicRepository @Inject constructor(
 
     private fun stubResults(studentId: String): List<ExamResult> = listOf(
         ExamResult(
-            studentId = studentId,
+            studentId = studentId.ifEmpty { "demo-student" },
             studentName = "Demo Student",
             rollNumber = "01",
             className = "Class 5",
