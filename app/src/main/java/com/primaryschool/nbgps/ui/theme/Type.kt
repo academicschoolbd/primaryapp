@@ -2,61 +2,93 @@ package com.primaryschool.nbgps.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import com.primaryschool.nbgps.R
 
 /**
  * Typography for NBGPS.
  *
- * Uses the platform default font family which automatically supports Bangla
- * via the device's font fallback chain. To switch to bundled fonts (e.g.
- * Inter / Hind Siliguri), drop the .ttf files into res/font and replace
- * [defaultFontFamily] below with a [FontFamily] composed of those resources.
+ * The app uses the **Tiro Bangla** typeface (SIL Open Font License) bundled
+ * under res/font/. Tiro Bangla renders both Bangla and basic Latin glyphs,
+ * so the same family is used everywhere.
  */
-private val defaultFontFamily: FontFamily = FontFamily.Default
+val TiroBangla: FontFamily = FontFamily(
+    Font(R.font.tiro_bangla, FontWeight.Normal, FontStyle.Normal),
+    Font(R.font.tiro_bangla_italic, FontWeight.Normal, FontStyle.Italic)
+)
+
+private val display = TiroBangla
+private val body = TiroBangla
 
 val NBGPSTypography = Typography(
     displayLarge = TextStyle(
-        fontFamily = defaultFontFamily,
+        fontFamily = display,
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 40.sp
     ),
+    displayMedium = TextStyle(
+        fontFamily = display,
+        fontWeight = FontWeight.Bold,
+        fontSize = 28.sp,
+        lineHeight = 36.sp
+    ),
     headlineMedium = TextStyle(
-        fontFamily = defaultFontFamily,
+        fontFamily = display,
         fontWeight = FontWeight.SemiBold,
         fontSize = 22.sp,
         lineHeight = 28.sp
     ),
     titleLarge = TextStyle(
-        fontFamily = defaultFontFamily,
+        fontFamily = display,
         fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
         lineHeight = 24.sp
     ),
     titleMedium = TextStyle(
-        fontFamily = defaultFontFamily,
+        fontFamily = display,
         fontWeight = FontWeight.Medium,
         fontSize = 16.sp,
         lineHeight = 22.sp
     ),
+    titleSmall = TextStyle(
+        fontFamily = display,
+        fontWeight = FontWeight.Medium,
+        fontSize = 14.sp,
+        lineHeight = 20.sp
+    ),
     bodyLarge = TextStyle(
-        fontFamily = defaultFontFamily,
+        fontFamily = body,
         fontWeight = FontWeight.Normal,
         fontSize = 16.sp,
         lineHeight = 24.sp
     ),
     bodyMedium = TextStyle(
-        fontFamily = defaultFontFamily,
+        fontFamily = body,
         fontWeight = FontWeight.Normal,
         fontSize = 14.sp,
         lineHeight = 20.sp
     ),
+    bodySmall = TextStyle(
+        fontFamily = body,
+        fontWeight = FontWeight.Normal,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
+    ),
     labelLarge = TextStyle(
-        fontFamily = defaultFontFamily,
+        fontFamily = body,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
         lineHeight = 20.sp
+    ),
+    labelMedium = TextStyle(
+        fontFamily = body,
+        fontWeight = FontWeight.Medium,
+        fontSize = 12.sp,
+        lineHeight = 16.sp
     )
 )

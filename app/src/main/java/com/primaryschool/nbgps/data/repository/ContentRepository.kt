@@ -10,6 +10,7 @@ import com.primaryschool.nbgps.data.model.Book
 import com.primaryschool.nbgps.data.model.QuizPack
 import com.primaryschool.nbgps.data.remote.ApiService
 import com.primaryschool.nbgps.data.remote.NetworkResponse
+import com.primaryschool.nbgps.di.NetworkConfig
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.map
 class ContentRepository @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: ApiService,
+    private val networkConfig: NetworkConfig,
     private val bookDao: BookDao,
     private val quizDao: QuizDao,
     private val gson: Gson
@@ -37,14 +39,26 @@ class ContentRepository @Inject constructor(
         bookDao.observeAll().map { rows -> rows.map { it.toDomain() } }
 
     /** Refresh books from the network and persist the result. */
-    suspend fun refreshBooks(className: String? = null): NetworkResponse<Unit> = try {
-        val remote = api.getBooks(className)
-        bookDao.upsertAll(remote.map(BookEntity::fromDomain))
-        NetworkResponse.Success(Unit)
-    } catch (t: Throwable) {
-        // If the cache is empty, seed demo books so the UI isn't blank.
-        seedDemoBooksIfEmpty()
-        NetworkResponse.Error(t.message ?: "Failed to refresh books", t)
+    suspend fun refreshBooks(className: String? = null): NetworkResponse<Unit> {
+        val url = networkConfig.appsScriptUrl
+        if (url.isEmpty()) {
+            // No backend yet — seed demo books so the UI isn't blank.
+            seedDemoBooksIfEmpty()
+            return NetworkResponse.Success(Unit)
+        }
+        return try {
+            val res = api.getBooks(url, className)
+            val list = res.data.orEmpty()
+            if (list.isNotEmpty()) {
+                bookDao.upsertAll(list.map(BookEntity::fromDomain))
+            } else {
+                seedDemoBooksIfEmpty()
+            }
+            NetworkResponse.Success(Unit)
+        } catch (t: Throwable) {
+            seedDemoBooksIfEmpty()
+            NetworkResponse.Error(t.message ?: "Failed to refresh books", t)
+        }
     }
 
     suspend fun markBookDownloaded(id: String, localPath: String?) {

@@ -21,13 +21,17 @@ import retrofit2.converter.gson.GsonConverterFactory
 /**
  * Provides app-wide singletons: networking, persistence and serialization.
  *
- * Replace [BASE_URL] with the school's real backend when ready.
+ * The network layer is wired against a Google Apps Script Web App. The
+ * URL is supplied per-call via the @Url parameter on [ApiService], so
+ * the [Retrofit] base URL below is just a placeholder required by the
+ * builder.
  */
 @Module
 @InstallIn(SingletonComponent::class)
 object AppModule {
 
-    private const val BASE_URL = "https://api.example.com/nbgps/"
+    /** Placeholder; the real URL is supplied at call time via @Url. */
+    private const val DEFAULT_BASE_URL = "https://script.google.com/"
 
     @Provides
     @Singleton
@@ -41,6 +45,8 @@ object AppModule {
         }
         return OkHttpClient.Builder()
             .addInterceptor(logging)
+            .followRedirects(true)            // Apps Script redirects to googleusercontent.com
+            .followSslRedirects(true)
             .build()
     }
 
@@ -48,7 +54,7 @@ object AppModule {
     @Singleton
     fun provideRetrofit(client: OkHttpClient, gson: Gson): Retrofit =
         Retrofit.Builder()
-            .baseUrl(BASE_URL)
+            .baseUrl(DEFAULT_BASE_URL)
             .client(client)
             .addConverterFactory(GsonConverterFactory.create(gson))
             .build()
