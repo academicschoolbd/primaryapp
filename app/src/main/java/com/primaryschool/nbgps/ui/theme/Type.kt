@@ -21,6 +21,9 @@ val TiroBangla: FontFamily = FontFamily(
     Font(R.font.tiro_bangla_italic, FontWeight.Normal, FontStyle.Italic)
 )
 
+/** Convenience alias used throughout the UI for any Bangla-bearing text. */
+val BanglaFont: FontFamily = TiroBangla
+
 private val display = TiroBangla
 private val body = TiroBangla
 
