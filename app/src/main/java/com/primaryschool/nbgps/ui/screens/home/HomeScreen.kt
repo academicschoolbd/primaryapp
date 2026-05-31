@@ -13,11 +13,11 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -51,13 +51,13 @@ fun HomeScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     val shortcuts = listOf(
-        HomeShortcut(stringResource(R.string.title_results), Icons.Outlined.Assignment,
+        HomeShortcut(stringResource(R.string.title_results), Icons.AutoMirrored.Outlined.Assignment,
             Screen.Results.route, Color(0xFF1976D2)),
         HomeShortcut(stringResource(R.string.title_admit_card), Icons.Outlined.Badge,
             Screen.AdmitCard.route, Color(0xFFEF6C00)),
         HomeShortcut(stringResource(R.string.title_routine), Icons.Outlined.CalendarMonth,
             Screen.Routine.route, Color(0xFF2E7D32)),
-        HomeShortcut(stringResource(R.string.title_textbooks), Icons.Outlined.MenuBook,
+        HomeShortcut(stringResource(R.string.title_textbooks), Icons.AutoMirrored.Outlined.MenuBook,
             Screen.Textbooks.route, Color(0xFF6A1B9A)),
         HomeShortcut(stringResource(R.string.title_quiz), Icons.Outlined.Quiz,
             Screen.Quiz.route, Color(0xFFFFB300)),

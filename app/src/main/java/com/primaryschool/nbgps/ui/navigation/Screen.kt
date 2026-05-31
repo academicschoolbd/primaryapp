@@ -1,10 +1,10 @@
 package com.primaryschool.nbgps.ui.navigation
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.outlined.AccountCircle
-import androidx.compose.material.icons.outlined.Assignment
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Quiz
 import androidx.compose.ui.graphics.vector.ImageVector
 
@@ -20,12 +20,12 @@ sealed class Screen(val route: String) {
 
     data object Results : Screen("results"), BottomNavDestination {
         override val labelResName = "nav_results"
-        override val icon: ImageVector = Icons.Outlined.Assignment
+        override val icon: ImageVector = Icons.AutoMirrored.Outlined.Assignment
     }
 
     data object Textbooks : Screen("textbooks"), BottomNavDestination {
         override val labelResName = "nav_books"
-        override val icon: ImageVector = Icons.Outlined.MenuBook
+        override val icon: ImageVector = Icons.AutoMirrored.Outlined.MenuBook
     }
 
     data object Quiz : Screen("quiz"), BottomNavDestination {
