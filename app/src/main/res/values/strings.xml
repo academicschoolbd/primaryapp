@@ -1,0 +1,39 @@
+<resources>
+    <string name="app_name">NBGPS</string>
+    <string name="app_full_name">North Bengal Government Primary School</string>
+
+    <!-- Bottom Nav -->
+    <string name="nav_home">হোম</string>
+    <string name="nav_results">ফলাফল</string>
+    <string name="nav_books">বই</string>
+    <string name="nav_quiz">কুইজ</string>
+    <string name="nav_profile">প্রোফাইল</string>
+
+    <!-- Home -->
+    <string name="welcome_title">স্বাগতম</string>
+    <string name="welcome_subtitle">আপনার স্কুলের সকল তথ্য এক অ্যাপে</string>
+    <string name="latest_notices">সাম্প্রতিক নোটিশ</string>
+    <string name="quick_access">দ্রুত প্রবেশ</string>
+
+    <!-- Module Titles -->
+    <string name="title_results">ফলাফল ও মার্কশিট</string>
+    <string name="title_admit_card">প্রবেশপত্র</string>
+    <string name="title_routine">ক্লাস রুটিন ও সিলেবাস</string>
+    <string name="title_textbooks">NCTB বই ও গাইড</string>
+    <string name="title_quiz">মজার কুইজ</string>
+    <string name="title_teachers">শিক্ষকমণ্ডলী</string>
+    <string name="title_profile">শিক্ষার্থী আইডি কার্ড</string>
+
+    <!-- Common -->
+    <string name="loading">লোড হচ্ছে...</string>
+    <string name="error_generic">কিছু একটা ভুল হয়েছে। আবার চেষ্টা করুন।</string>
+    <string name="retry">আবার চেষ্টা করুন</string>
+    <string name="search">খুঁজুন</string>
+    <string name="no_data">কোনো তথ্য পাওয়া যায়নি</string>
+
+    <!-- Quiz -->
+    <string name="quiz_start">কুইজ শুরু করুন</string>
+    <string name="quiz_next">পরবর্তী</string>
+    <string name="quiz_finish">শেষ করুন</string>
+    <string name="quiz_score">আপনার স্কোর</string>
+</resources>

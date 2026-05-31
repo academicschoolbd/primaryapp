@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+   Sample data extraction rules. See documentation:
+   https://developer.android.com/about/versions/12/backup-restore
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- include or exclude rules go here -->
+    </cloud-backup>
+    <device-transfer>
+        <!-- include or exclude rules go here -->
+    </device-transfer>
+</data-extraction-rules>

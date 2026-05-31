@@ -1,0 +1,7 @@
+## This file is an EXAMPLE. Copy it to "local.properties" before opening the project in Android Studio.
+## DO NOT commit your real local.properties to git.
+##
+## Location of the SDK. This is only used by Gradle.
+## For customization when using a Version Control System, please read the
+## header note.
+sdk.dir=/Users/your-username/Library/Android/sdk

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Simple book/school glyph centered in safe zone (~66dp inside 108dp) -->
+    <group
+        android:translateX="22"
+        android:translateY="30">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M8,4 L56,4 A4,4 0 0 1 60,8 L60,52 A4,4 0 0 1 56,56 L8,56 A4,4 0 0 1 4,52 L4,8 A4,4 0 0 1 8,4 Z" />
+        <path
+            android:fillColor="#1976D2"
+            android:pathData="M12,12 L52,12 L52,16 L12,16 Z M12,22 L44,22 L44,26 L12,26 Z M12,32 L48,32 L48,36 L12,36 Z M12,42 L40,42 L40,46 L12,46 Z" />
+    </group>
+</vector>
