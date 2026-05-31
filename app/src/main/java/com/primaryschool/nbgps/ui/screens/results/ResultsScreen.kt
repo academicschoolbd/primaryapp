@@ -27,7 +27,7 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.primaryschool.nbgps.R
 import com.primaryschool.nbgps.data.model.ExamResult
-import com.primaryschool.nbgps.ui.components.ShimmerBox
+import com.primaryschool.nbgps.ui.components.LoadingIndicator
 
 @Composable
 fun ResultsScreen(viewModel: ResultsViewModel = hiltViewModel()) {
@@ -47,14 +47,7 @@ fun ResultsScreen(viewModel: ResultsViewModel = hiltViewModel()) {
 
         when {
             state.isLoading -> {
-                repeat(3) {
-                    ShimmerBox(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(120.dp)
-                            .padding(vertical = 6.dp)
-                    )
-                }
+                LoadingIndicator(message = "ফলাফল লোড হচ্ছে...")
             }
             state.results.isEmpty() -> {
                 Text(stringResource(R.string.no_data))

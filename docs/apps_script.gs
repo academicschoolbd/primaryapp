@@ -13,14 +13,20 @@
  * SHEET LAYOUT (each tab's first row holds these exact headers):
  *
  *   Config     key | value
- *              (one row per setting; "TEACHER_PIN" stores the PIN that
- *              the script checks on every write request)
+ *              ("TEACHER_PIN" stores the PIN the script checks on every
+ *               write request)
+ *
+ *   Students   studentId | studentName | className | section | roll |
+ *              fatherName | motherName | dob | bloodGroup |
+ *              photoUrl | address
+ *              (the canonical student roster — used by the Subject
+ *               Entry mode to list students for fast batch entry)
  *
  *   Results    studentId | studentName | className | section | roll |
  *              examName | year | totalObtained | totalFull | gpa |
  *              overallGrade | position | marks
  *              (the `marks` cell holds a JSON array of SubjectMark
- *              objects — the Teacher Panel writes it for you)
+ *               objects — the Teacher Panel writes it for you)
  *
  *   Notices    id | title | body | publishedAt | imageUrl |
  *              attachmentUrl | pinned
@@ -32,6 +38,8 @@
  *
  *   Teachers   id | name | designation | subject | phone | email |
  *              photoUrl
+ *              (designation containing "প্রধান" or "Head" is rendered
+ *               as the Head Teacher hero card in the app)
  *
  *   Books      id | title | classLevel | subject | coverUrl | pdfUrl |
  *              sizeMb
@@ -49,11 +57,18 @@
  *       the Android project's gradle.properties, then rebuild the APK.
  *   6.  Change the TEACHER_PIN cell in the Config sheet to a private
  *       value before sharing the APK.
+ *
+ * UPGRADING from an earlier deployment:
+ *   - Paste the new code, then Run → setUpSheets again. It will add the
+ *     new Students tab without touching existing data.
+ *   - Re-deploy via "Manage deployments → Edit → New version → Deploy"
+ *     to keep the same /exec URL.
  * --------------------------------------------------------------------
  */
 
 const SHEETS = {
   CONFIG:   'Config',
+  STUDENTS: 'Students',
   RESULTS:  'Results',
   NOTICES:  'Notices',
   ROUTINE:  'Routine',
@@ -61,6 +76,11 @@ const SHEETS = {
   TEACHERS: 'Teachers',
   BOOKS:    'Books',
 };
+
+const STUDENT_HEADERS = [
+  'studentId', 'studentName', 'className', 'section', 'roll',
+  'fatherName', 'motherName', 'dob', 'bloodGroup', 'photoUrl', 'address'
+];
 
 const RESULT_HEADERS = [
   'studentId', 'studentName', 'className', 'section', 'roll',
@@ -102,6 +122,7 @@ function doGet(e) {
       case 'syllabus': return readSyllabus_(params.className);
       case 'teachers': return readTeachers_();
       case 'books':    return readBooks_(params.className);
+      case 'students': return readStudents_(params.className, params.section);
       default: throw new Error('Unknown GET action: ' + action);
     }
   });
@@ -113,8 +134,10 @@ function doPost(e) {
     var body = JSON.parse(raw);
     if (!validatePin_(body.pin)) throw new Error('Invalid PIN');
     switch (body.action) {
-      case 'addResult': addResult_(body.payload); return null;
-      case 'addNotice': addNotice_(body.payload); return null;
+      case 'addResult':            addResult_(body.payload);            return null;
+      case 'addNotice':            addNotice_(body.payload);            return null;
+      case 'addStudent':           addStudent_(body.payload);           return null;
+      case 'addSubjectMarksBatch': addSubjectMarksBatch_(body.payload); return null;
       default: throw new Error('Unknown POST action: ' + body.action);
     }
   });
@@ -299,6 +322,28 @@ function readBooks_(className) {
   });
 }
 
+function readStudents_(className, section) {
+  return readRows_(SHEETS.STUDENTS).filter(function (r) {
+    if (className && String(r.className) !== className) return false;
+    if (section && String(r.section) !== section) return false;
+    return true;
+  }).map(function (r) {
+    return {
+      id:           String(r.studentId || ''),
+      name:         String(r.studentName || ''),
+      rollNumber:   String(r.roll || ''),
+      className:    String(r.className || ''),
+      section:      String(r.section || ''),
+      fatherName:   String(r.fatherName || ''),
+      motherName:   String(r.motherName || ''),
+      dateOfBirth:  String(r.dob || ''),
+      bloodGroup:   r.bloodGroup ? String(r.bloodGroup) : null,
+      photoUrl:     r.photoUrl ? String(r.photoUrl) : null,
+      address:      r.address ? String(r.address) : null
+    };
+  });
+}
+
 // ============================ Writes ============================
 
 /**
@@ -360,6 +405,183 @@ function addNotice_(p) {
   appendRow_(SHEETS.NOTICES, NOTICE_HEADERS, row);
 }
 
+/**
+ * Upsert a student in the roster. Keyed on studentId.
+ */
+function addStudent_(p) {
+  if (!p) throw new Error('Missing payload');
+  var studentId = String(p.studentId || p.id || '');
+  if (!studentId) throw new Error('Missing studentId');
+
+  var row = {
+    studentId:   studentId,
+    studentName: String(p.studentName || p.name || ''),
+    className:   String(p.className || ''),
+    section:     String(p.section || ''),
+    roll:        String(p.roll || p.rollNumber || ''),
+    fatherName:  String(p.fatherName || ''),
+    motherName:  String(p.motherName || ''),
+    dob:         String(p.dob || p.dateOfBirth || ''),
+    bloodGroup:  String(p.bloodGroup || ''),
+    photoUrl:    String(p.photoUrl || ''),
+    address:     String(p.address || '')
+  };
+
+  var sh = sheet_(SHEETS.STUDENTS);
+  if (sh.getLastRow() === 0) sh.appendRow(STUDENT_HEADERS);
+  var data = sh.getDataRange().getValues();
+  var headers = data[0].map(function (h) { return String(h); });
+  var idx = function (h) { return headers.indexOf(h); };
+
+  for (var i = 1; i < data.length; i++) {
+    if (String(data[i][idx('studentId')]) === studentId) {
+      STUDENT_HEADERS.forEach(function (h) {
+        var c = idx(h);
+        if (c >= 0) sh.getRange(i + 1, c + 1).setValue(row[h]);
+      });
+      return;
+    }
+  }
+  appendRow_(SHEETS.STUDENTS, STUDENT_HEADERS, row);
+}
+
+/**
+ * Update the marks of a single subject across many students at once.
+ *
+ * Use case: the Math teacher submits Math marks for an entire class in
+ * one go. For each entry the script:
+ *   - finds the existing Result row for (studentId, examName, year)
+ *   - updates (or inserts) only the matching subject inside the marks
+ *     JSON array — leaving every other subject untouched
+ *   - recomputes totalObtained / totalFull / gpa / overallGrade so the
+ *     student's marksheet is consistent
+ *   - if no row exists yet, creates a fresh one with just this subject
+ */
+function addSubjectMarksBatch_(p) {
+  if (!p) throw new Error('Missing payload');
+  var className = String(p.className || '');
+  var section   = String(p.section || '');
+  var examName  = String(p.examName || '');
+  var year      = Number(p.year) || new Date().getFullYear();
+  var subject   = String(p.subject || '');
+  var fullMarks = Number(p.fullMarks) || 100;
+  var entries   = Array.isArray(p.entries) ? p.entries : [];
+
+  if (!className) throw new Error('className required');
+  if (!examName)  throw new Error('examName required');
+  if (!subject)   throw new Error('subject required');
+  if (entries.length === 0) throw new Error('No entries to submit');
+
+  var sh = sheet_(SHEETS.RESULTS);
+  if (sh.getLastRow() === 0) sh.appendRow(RESULT_HEADERS);
+
+  var data = sh.getDataRange().getValues();
+  var headers = data[0].map(function (h) { return String(h); });
+  var idx = function (h) { return headers.indexOf(h); };
+  var written = 0;
+
+  entries.forEach(function (e) {
+    var studentId = String(e.studentId || '');
+    if (!studentId) return;
+    var obtained = Number(e.obtained);
+    if (isNaN(obtained)) return; // skip blanks
+
+    var rowIdx = -1;
+    for (var i = 1; i < data.length; i++) {
+      if (
+        String(data[i][idx('studentId')]) === studentId &&
+        String(data[i][idx('examName')])  === examName  &&
+        String(data[i][idx('year')])      === String(year)
+      ) {
+        rowIdx = i;
+        break;
+      }
+    }
+
+    var marks = [];
+    if (rowIdx >= 0) {
+      try { marks = JSON.parse(data[rowIdx][idx('marks')] || '[]'); } catch (_) { marks = []; }
+    }
+
+    var percent = fullMarks > 0 ? obtained * 100 / fullMarks : 0;
+    var subjectMark = {
+      subject:   subject,
+      fullMarks: fullMarks,
+      obtained:  obtained,
+      grade:     e.grade ? String(e.grade) : gradeForPercent_(percent)
+    };
+
+    var existing = -1;
+    for (var k = 0; k < marks.length; k++) {
+      if (String(marks[k].subject) === subject) { existing = k; break; }
+    }
+    if (existing >= 0) marks[existing] = subjectMark;
+    else marks.push(subjectMark);
+
+    // Recompute aggregates from the updated marks array.
+    var totalObtained = 0;
+    var totalFull = 0;
+    marks.forEach(function (m) {
+      totalObtained += Number(m.obtained) || 0;
+      totalFull     += Number(m.fullMarks) || 0;
+    });
+    var overallPercent = totalFull > 0 ? totalObtained * 100 / totalFull : 0;
+    var overallGrade   = gradeForPercent_(overallPercent);
+    var gpa            = gpaForGrade_(overallGrade);
+
+    if (rowIdx >= 0) {
+      var updates = {
+        marks:         JSON.stringify(marks),
+        totalObtained: totalObtained,
+        totalFull:     totalFull,
+        gpa:           gpa,
+        overallGrade:  overallGrade,
+        // keep className/section/roll/studentName fresh in case student moved
+        className:     className,
+        section:       section,
+        studentName:   String(e.studentName || data[rowIdx][idx('studentName')] || ''),
+        roll:          String(e.roll || data[rowIdx][idx('roll')] || '')
+      };
+      Object.keys(updates).forEach(function (h) {
+        var c = idx(h);
+        if (c >= 0) sh.getRange(rowIdx + 1, c + 1).setValue(updates[h]);
+      });
+      // Reflect the in-memory cache too so duplicate studentIds in this
+      // batch don't double-add the same subject.
+      data[rowIdx][idx('marks')] = updates.marks;
+      data[rowIdx][idx('totalObtained')] = totalObtained;
+      data[rowIdx][idx('totalFull')] = totalFull;
+      data[rowIdx][idx('gpa')] = gpa;
+      data[rowIdx][idx('overallGrade')] = overallGrade;
+    } else {
+      var newRow = {
+        studentId:     studentId,
+        studentName:   String(e.studentName || ''),
+        className:     className,
+        section:       section,
+        roll:          String(e.roll || ''),
+        examName:      examName,
+        year:          year,
+        totalObtained: totalObtained,
+        totalFull:     totalFull,
+        gpa:           gpa,
+        overallGrade:  overallGrade,
+        position:      '',
+        marks:         JSON.stringify(marks)
+      };
+      appendRow_(SHEETS.RESULTS, RESULT_HEADERS, newRow);
+      // Mirror in cache so subsequent iterations can find/update the row
+      var mirror = RESULT_HEADERS.map(function (h) {
+        return newRow[h] !== undefined ? newRow[h] : '';
+      });
+      data.push(mirror);
+    }
+    written++;
+  });
+
+  return { written: written, total: entries.length };
+}
+
 // ============================ Utilities ============================
 
 function toMillis_(v) {
@@ -368,6 +590,28 @@ function toMillis_(v) {
   if (typeof v === 'number') return v;
   var parsed = Date.parse(v);
   return isNaN(parsed) ? 0 : parsed;
+}
+
+function gradeForPercent_(percent) {
+  if (percent >= 80) return 'A+';
+  if (percent >= 70) return 'A';
+  if (percent >= 60) return 'A-';
+  if (percent >= 50) return 'B';
+  if (percent >= 40) return 'C';
+  if (percent >= 33) return 'D';
+  return 'F';
+}
+
+function gpaForGrade_(grade) {
+  switch (grade) {
+    case 'A+': return 5.0;
+    case 'A':  return 4.0;
+    case 'A-': return 3.5;
+    case 'B':  return 3.0;
+    case 'C':  return 2.0;
+    case 'D':  return 1.0;
+    default:   return 0.0;
+  }
 }
 
 // ====================== One-time setup helper ======================
@@ -387,6 +631,7 @@ function setUpSheets() {
   if (readConfig_('TEACHER_PIN') == null) {
     sheet_(SHEETS.CONFIG).appendRow(['TEACHER_PIN', '1234']);
   }
+  ensure(SHEETS.STUDENTS, STUDENT_HEADERS);
   ensure(SHEETS.RESULTS,  RESULT_HEADERS);
   ensure(SHEETS.NOTICES,  NOTICE_HEADERS);
   ensure(SHEETS.ROUTINE,  ROUTINE_HEADERS);

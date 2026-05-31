@@ -29,8 +29,13 @@ host or pay for any server** — Google runs the script for you for free.
      the script is doing anything dangerous — it only touches your own
      Sheet.)
    * After authorization the script creates these tabs in the Sheet:
-     `Config`, `Results`, `Notices`, `Routine`, `Syllabus`, `Teachers`,
-     `Books`. Each tab gets its header row.
+     `Config`, `Students`, `Results`, `Notices`, `Routine`, `Syllabus`,
+     `Teachers`, `Books`. Each tab gets its header row.
+
+> **Already had an older deployment?** Run `setUpSheets` again — it will
+> add the new `Students` tab without disturbing your existing rows. Then
+> in Apps Script: **Manage deployments → ✎ Edit → Version: New version →
+> Deploy** to publish the updated script behind the same `/exec` URL.
 
 ## 3. Set the Teacher PIN
 
@@ -44,10 +49,24 @@ host or pay for any server** — Google runs the script for you for free.
    NBGPS_TEACHER_PIN=YOUR_NEW_PIN
    ```
 
-   The Android app uses this value to gate the Teacher Login screen
-   locally, and the script re-validates it on the server side too.
+## 4. Add the student roster (one-time)
 
-## 4. Deploy as a Web App
+The Subject-wise entry mode looks up students by class + section. Open
+the **Students** tab and add one row per student. Required columns are
+`studentId`, `studentName`, `className`, `section`, `roll` — the rest are
+optional. Example:
+
+| studentId | studentName | className | section | roll |
+|---|---|---|---|---|
+| S-001 | Tonima Akter | Class 5 | A | 01 |
+| S-002 | Rifat Hossain | Class 5 | A | 02 |
+| S-003 | Ayesha Siddiqa | Class 5 | A | 03 |
+
+> Don't have the roster yet? You can still use the **per-student** entry
+> mode in the app — it doesn't require the Students tab. The Students
+> tab only powers the **per-subject (batch)** mode.
+
+## 5. Deploy as a Web App
 
 1. In Apps Script, click **Deploy → New deployment**.
 2. Click the gear ⚙ icon → choose **Web app**.
@@ -62,37 +81,92 @@ host or pay for any server** — Google runs the script for you for free.
    https://script.google.com/macros/s/AKfycbXXXXXXXXXXXXXXXXXXXX/exec
    ```
 
-> Re-deployments give you a **different** URL by default. If you change
-> the script and want to keep the same URL, choose **Manage deployments
-> → ✎ Edit → Version: New version → Deploy** instead.
-
-## 5. Wire the URL into the Android app
+## 6. Wire the URL into the Android app
 
 Open the project's `gradle.properties` and paste your URL:
 
 ```properties
-NBGPS_APPS_SCRIPT_URL=https://script.google.com/macros/s/AKfycbXXX.../exec
+NBGPS_APPS_SCRIPT_URL=https://script.google.com/macros/s/AKfycb.../exec
 NBGPS_TEACHER_PIN=YOUR_NEW_PIN
 ```
 
 Then rebuild from Android Studio (or via `./gradlew :app:assembleDebug`).
 Reinstall the APK on the device.
 
-That's it — the app will now talk to your Sheet through the deployed
-script.
+---
+
+## API reference
+
+The same `/exec` URL handles GET (reads) and POST (writes). All
+responses share the same envelope:
+
+```json
+{ "ok": true,  "data": ... }
+{ "ok": false, "error": "..." }
+```
+
+### GET endpoints (no auth)
+
+| `?action=` | Returns | Optional params |
+|---|---|---|
+| `notices` | All notices | — |
+| `results` | Result rows | `studentId`, `className`, `section`, `year` |
+| `routine` | Routine entries for a class | `className` |
+| `syllabus` | Syllabus entries for a class | `className` |
+| `teachers` | Teacher directory | — |
+| `books` | NCTB books | `className` |
+| `students` | Student roster | `className`, `section` |
+
+### POST endpoints (PIN-gated)
+
+Body shape: `{ "pin": "...", "action": "...", "payload": {...} }`.
+
+| `action` | Effect |
+|---|---|
+| `addResult` | Upsert one student's complete marksheet (used by per-student entry). Keyed on `studentId + examName + year`. |
+| `addNotice` | Append a notice row. |
+| `addStudent` | Upsert a student in the roster. Keyed on `studentId`. |
+| `addSubjectMarksBatch` | Update one subject's marks across many students at once. **Preserves** any other subjects already recorded for each student and recomputes their total / GPA / overall grade. |
+
+#### `addSubjectMarksBatch` payload
+
+```json
+{
+  "pin": "...",
+  "action": "addSubjectMarksBatch",
+  "payload": {
+    "className": "Class 5",
+    "section": "A",
+    "examName": "Half Yearly",
+    "year": 2025,
+    "subject": "Math",
+    "fullMarks": 100,
+    "entries": [
+      { "studentId": "S-001", "studentName": "Tonima",  "roll": "01", "obtained": 92 },
+      { "studentId": "S-002", "studentName": "Rifat",   "roll": "02", "obtained": 75 },
+      { "studentId": "S-003", "studentName": "Ayesha",  "roll": "03", "obtained": 88 }
+    ]
+  }
+}
+```
+
+This is what the **Subject Entry** screen in the app POSTs when the Math
+teacher (for example) submits Math marks for the whole class in one tap.
 
 ---
 
 ## Sheet schema reference
 
 These are the headers `setUpSheets` writes into row 1 of each tab. **Don't
-rename them** — the script reads them by name. You can freely add data
-rows in any order.
+rename them** — the script reads them by name.
 
 ### `Config`
 | key | value |
 |-----|-------|
 | `TEACHER_PIN` | the PIN (string) |
+
+### `Students`
+`studentId | studentName | className | section | roll | fatherName | motherName | dob | bloodGroup | photoUrl | address`
 
 ### `Results`
 | Column | Notes |
@@ -116,10 +190,6 @@ rows in any order.
  {"subject":"English","fullMarks":100,"obtained":78,"grade":"A-"}]
 ```
 
-The script upserts on `(studentId, examName, year)` — submitting again
-for the same student/exam/year overwrites the existing row instead of
-duplicating it.
-
 ### `Notices`
 `id | title | body | publishedAt | imageUrl | attachmentUrl | pinned`
 
@@ -132,6 +202,10 @@ duplicating it.
 ### `Teachers`
 `id | name | designation | subject | phone | email | photoUrl`
 
+> A teacher whose `designation` contains "প্রধান শিক্ষক" / "প্রধান" / "Head"
+> renders as the prominent **Head Teacher** hero card on the Teachers
+> screen. Other rows appear below as compact assistant-teacher cards.
+
 ### `Books`
 `id | title | classLevel | subject | coverUrl | pdfUrl | sizeMb`
 
@@ -139,13 +213,14 @@ duplicating it.
 
 ## Day-to-day operation
 
-* **Teachers add results from inside the app** — open the app →
-  Profile → "শিক্ষক প্যানেল" → enter PIN → fill in marks → Save.
-  The row lands in the `Results` sheet immediately.
+* **Teachers add results from inside the app**:
+  - Open NBGPS → drawer → **Teacher Panel** → enter PIN.
+  - Pick **শিক্ষার্থী অনুযায়ী** for one student's complete marksheet,
+    or **বিষয় অনুযায়ী** for entering one subject's marks across the
+    whole class in one go.
 * **Notices, routine, syllabus, teacher directory, book list** — for the
   initial release, the simplest workflow is to edit the sheet directly.
-  Every change is visible to the app on the next refresh; no rebuild
-  needed.
+  Every change is visible to the app on the next refresh.
 * **Rotate the PIN** — change `Config!B2` and update
   `NBGPS_TEACHER_PIN` in `gradle.properties` before the next APK build.
 
@@ -155,5 +230,6 @@ duplicating it.
 |---|---|
 | Snackbar says "Backend not configured" | `NBGPS_APPS_SCRIPT_URL` is empty in `gradle.properties`. |
 | Snackbar says "Invalid PIN" after Save | PIN in app and PIN in `Config` sheet don't match. |
+| Subject Entry screen says "এই শ্রেণি/শাখায় কোনো শিক্ষার্থী পাওয়া যায়নি" | The `Students` tab is empty for that class/section. Add students there first. |
 | 403/permission error in browser when visiting the URL | Re-deploy the script with **Who has access = Anyone**. |
-| `?action=results` returns `ok:false` with HTML in `error` | The script crashed — open Apps Script → Executions to see the stack trace. |
+| `?action=...` returns `ok:false` with HTML in `error` | The script crashed — open Apps Script → Executions to see the stack trace. |

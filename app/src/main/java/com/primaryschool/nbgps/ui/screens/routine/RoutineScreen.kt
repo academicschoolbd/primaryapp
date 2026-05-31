@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.primaryschool.nbgps.R
+import com.primaryschool.nbgps.ui.components.LoadingIndicator
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,6 +53,13 @@ fun RoutineScreen(
             )
         }
     ) { padding ->
+        if (state.isLoading) {
+            LoadingIndicator(
+                message = "রুটিন লোড হচ্ছে...",
+                modifier = Modifier.padding(padding)
+            )
+            return@Scaffold
+        }
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()

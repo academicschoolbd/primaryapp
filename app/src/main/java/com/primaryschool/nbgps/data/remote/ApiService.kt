@@ -4,10 +4,12 @@ import com.primaryschool.nbgps.data.model.Book
 import com.primaryschool.nbgps.data.model.ExamResult
 import com.primaryschool.nbgps.data.model.Notice
 import com.primaryschool.nbgps.data.model.RoutineEntry
+import com.primaryschool.nbgps.data.model.Student
 import com.primaryschool.nbgps.data.model.SyllabusEntry
 import com.primaryschool.nbgps.data.model.Teacher
 import com.primaryschool.nbgps.data.remote.dto.SubmitNoticeRequest
 import com.primaryschool.nbgps.data.remote.dto.SubmitResultRequest
+import com.primaryschool.nbgps.data.remote.dto.SubmitSubjectMarksRequest
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
@@ -80,6 +82,14 @@ interface ApiService {
         @Query("action") action: String = "books"
     ): SheetResponse<List<Book>>
 
+    @GET
+    suspend fun getStudents(
+        @Url url: String,
+        @Query("className") className: String? = null,
+        @Query("section") section: String? = null,
+        @Query("action") action: String = "students"
+    ): SheetResponse<List<Student>>
+
     @POST
     suspend fun submitResult(
         @Url url: String,
@@ -90,5 +100,11 @@ interface ApiService {
     suspend fun submitNotice(
         @Url url: String,
         @Body request: SubmitNoticeRequest
+    ): SheetResponse<Unit>
+
+    @POST
+    suspend fun submitSubjectMarksBatch(
+        @Url url: String,
+        @Body request: SubmitSubjectMarksRequest
     ): SheetResponse<Unit>
 }

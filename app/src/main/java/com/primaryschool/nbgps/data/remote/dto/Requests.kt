@@ -42,3 +42,35 @@ data class NoticePayload(
     val body: String,
     val pinned: Boolean = false
 )
+
+/**
+ * Per-subject, multi-student batch update.
+ *
+ * The script merges each entry into the matching student's existing
+ * marks array (keyed by `studentId + examName + year`) and recomputes
+ * total/GPA/overall grade — so a Math teacher submitting Math marks for
+ * a whole class doesn't disturb Bangla / English / etc.
+ */
+data class SubmitSubjectMarksRequest(
+    val action: String = "addSubjectMarksBatch",
+    val pin: String,
+    val payload: SubjectMarksBatchPayload
+)
+
+data class SubjectMarksBatchPayload(
+    val className: String,
+    val section: String,
+    val examName: String,
+    val year: Int,
+    val subject: String,
+    val fullMarks: Int,
+    val entries: List<SubjectMarkEntry>
+)
+
+data class SubjectMarkEntry(
+    val studentId: String,
+    val studentName: String,
+    val roll: String,
+    val obtained: Int,
+    val grade: String? = null
+)

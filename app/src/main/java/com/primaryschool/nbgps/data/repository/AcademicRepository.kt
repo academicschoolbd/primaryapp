@@ -3,6 +3,7 @@ package com.primaryschool.nbgps.data.repository
 import com.primaryschool.nbgps.data.model.ExamResult
 import com.primaryschool.nbgps.data.model.Notice
 import com.primaryschool.nbgps.data.model.RoutineEntry
+import com.primaryschool.nbgps.data.model.Student
 import com.primaryschool.nbgps.data.model.SubjectMark
 import com.primaryschool.nbgps.data.model.SyllabusEntry
 import com.primaryschool.nbgps.data.model.Teacher
@@ -10,8 +11,10 @@ import com.primaryschool.nbgps.data.remote.ApiService
 import com.primaryschool.nbgps.data.remote.NetworkResponse
 import com.primaryschool.nbgps.data.remote.dto.NoticePayload
 import com.primaryschool.nbgps.data.remote.dto.ResultPayload
+import com.primaryschool.nbgps.data.remote.dto.SubjectMarksBatchPayload
 import com.primaryschool.nbgps.data.remote.dto.SubmitNoticeRequest
 import com.primaryschool.nbgps.data.remote.dto.SubmitResultRequest
+import com.primaryschool.nbgps.data.remote.dto.SubmitSubjectMarksRequest
 import com.primaryschool.nbgps.di.NetworkConfig
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -73,6 +76,14 @@ class AcademicRepository @Inject constructor(
         block = { url -> api.getTeachers(url) }
     )
 
+    suspend fun getStudents(
+        className: String? = null,
+        section: String? = null
+    ): NetworkResponse<List<Student>> = readWithFallback(
+        offlineFallback = { stubStudents(className, section) },
+        block = { url -> api.getStudents(url, className = className, section = section) }
+    )
+
     // -------------------- Writes --------------------
 
     /**
@@ -114,6 +125,33 @@ class AcademicRepository @Inject constructor(
             val res = api.submitNotice(url, SubmitNoticeRequest(pin = pin, payload = payload))
             if (res.ok) NetworkResponse.Success(Unit)
             else NetworkResponse.Error(res.error ?: "Failed to submit notice")
+        }.getOrElse { t ->
+            NetworkResponse.Error(t.message ?: "Network error", t)
+        }
+    }
+
+    /**
+     * Push one subject's marks for many students at once. The script
+     * preserves any other subjects already recorded for each student
+     * and recomputes their total / GPA / overall grade.
+     */
+    suspend fun submitSubjectMarksBatch(
+        pin: String,
+        payload: SubjectMarksBatchPayload
+    ): NetworkResponse<Unit> {
+        val url = networkConfig.appsScriptUrl
+        if (url.isEmpty()) {
+            return NetworkResponse.Error(
+                "Backend not configured. Set NBGPS_APPS_SCRIPT_URL in gradle.properties and rebuild."
+            )
+        }
+        return runCatching {
+            val res = api.submitSubjectMarksBatch(
+                url,
+                SubmitSubjectMarksRequest(pin = pin, payload = payload)
+            )
+            if (res.ok) NetworkResponse.Success(Unit)
+            else NetworkResponse.Error(res.error ?: "Failed to submit subject marks")
         }.getOrElse { t ->
             NetworkResponse.Error(t.message ?: "Network error", t)
         }
@@ -203,4 +241,26 @@ class AcademicRepository @Inject constructor(
         Teacher("t2", "মোছাঃ রহিমা বেগম", "সহকারী শিক্ষক", "ইংরেজি", "018XXXXXXXX", null, null),
         Teacher("t3", "মোঃ করিম উদ্দিন", "সহকারী শিক্ষক", "গণিত", "019XXXXXXXX", null, null)
     )
+
+    private fun stubStudents(
+        className: String?,
+        section: String?
+    ): List<Student> {
+        val all = listOf(
+            Student("S-001", "Tonima Akter", "01", "Class 5", "A",
+                "Md. Karim Uddin", "Mrs. Salma Begum", "12 Jan 2014", "B+", null, null),
+            Student("S-002", "Rifat Hossain", "02", "Class 5", "A",
+                "Md. Mizanur Rahman", "Mrs. Nasrin Akter", "03 Mar 2014", "O+", null, null),
+            Student("S-003", "Ayesha Siddiqa", "03", "Class 5", "A",
+                "Md. Jahangir Alam", "Mrs. Ruma Khatun", "21 Jul 2014", "A+", null, null),
+            Student("S-004", "Sajid Hasan", "04", "Class 4", "A",
+                "Md. Lokman Ali", "Mrs. Mahmuda Begum", "11 Sep 2015", "B-", null, null),
+            Student("S-005", "Tania Rahman", "05", "Class 4", "B",
+                "Md. Hasanur Rahman", "Mrs. Lutfa Akter", "29 Dec 2015", "AB+", null, null)
+        )
+        return all.filter {
+            (className.isNullOrBlank() || it.className == className) &&
+                (section.isNullOrBlank() || it.section == section)
+        }
+    }
 }
