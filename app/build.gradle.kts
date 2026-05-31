@@ -30,6 +30,14 @@ android {
 
         buildConfigField("String", "APPS_SCRIPT_URL", "\"$appsScriptUrl\"")
         buildConfigField("String", "TEACHER_PIN", "\"$teacherPin\"")
+
+        // Per-class WhatsApp group invite URLs. Each defaults to empty;
+        // the corresponding "Join group" button is disabled when blank.
+        listOf("CLASS1", "CLASS2", "CLASS3", "CLASS4", "CLASS5").forEach { key ->
+            val value: String =
+                (project.findProperty("NBGPS_WA_$key") as? String).orEmpty()
+            buildConfigField("String", "WA_$key", "\"$value\"")
+        }
     }
 
     buildTypes {

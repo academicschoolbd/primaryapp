@@ -68,9 +68,9 @@ fun SplashScreen(onTimeout: () -> Unit) {
             .background(
                 Brush.verticalGradient(
                     listOf(
-                        Color(0xFF0D2E6E),
-                        Color(0xFF1565C0),
-                        Color(0xFF42A5F5)
+                        Color(0xFF064E3B), // BrandPrimaryDark
+                        Color(0xFF0F766E), // BrandPrimary
+                        Color(0xFF14B8A6)  // BrandPrimaryLight
                     )
                 )
             )
@@ -94,7 +94,7 @@ fun SplashScreen(onTimeout: () -> Unit) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.MenuBook,
                         contentDescription = null,
-                        tint = Color(0xFF1565C0),
+                        tint = Color(0xFF0F766E),
                         modifier = Modifier.size(64.dp)
                     )
                 }

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
@@ -17,8 +18,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Email
 import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Card
@@ -31,6 +32,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -39,9 +41,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -50,6 +54,8 @@ import com.primaryschool.nbgps.R
 import com.primaryschool.nbgps.data.model.Teacher
 import com.primaryschool.nbgps.ui.components.LoadingIndicator
 import com.primaryschool.nbgps.ui.theme.BanglaFont
+import com.primaryschool.nbgps.ui.theme.BrandPrimary
+import com.primaryschool.nbgps.ui.theme.BrandPrimaryDark
 import com.primaryschool.nbgps.utils.dialPhone
 
 private fun Teacher.isHeadTeacher(): Boolean {
@@ -73,9 +79,7 @@ fun TeachersScreen(
         val idx = list.indexOfFirst { it.isHeadTeacher() }
         if (idx >= 0) {
             list[idx] to (list.toMutableList().apply { removeAt(idx) }.toList())
-        } else {
-            null to list
-        }
+        } else null to list
     }
 
     Scaffold(
@@ -90,35 +94,31 @@ fun TeachersScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
-                        Icon(
-                            Icons.AutoMirrored.Outlined.ArrowBack,
-                            contentDescription = "Back"
-                        )
+                        Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    titleContentColor = Color.White,
+                    navigationIconContentColor = Color.White
+                )
             )
         }
     ) { padding ->
         when {
-            state.isLoading -> {
-                LoadingIndicator(
-                    message = "শিক্ষকমণ্ডলী লোড হচ্ছে...",
-                    modifier = Modifier.padding(padding)
+            state.isLoading -> LoadingIndicator(
+                message = "শিক্ষকমণ্ডলী লোড হচ্ছে...",
+                modifier = Modifier.padding(padding)
+            )
+            state.teachers.isEmpty() -> Box(
+                modifier = Modifier.fillMaxSize().padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.no_data),
+                    fontFamily = BanglaFont,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
-            }
-            state.teachers.isEmpty() -> {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(padding),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = stringResource(R.string.no_data),
-                        fontFamily = BanglaFont,
-                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                    )
-                }
             }
             else -> LazyColumn(
                 modifier = Modifier
@@ -128,15 +128,13 @@ fun TeachersScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 12.dp)
             ) {
-                if (head != null) {
+                head?.let {
                     item {
-                        HeadTeacherCard(teacher = head) {
-                            head.phone?.let(ctx::dialPhone)
+                        HeadTeacherHero(teacher = it) {
+                            it.phone?.let(ctx::dialPhone)
                         }
                     }
-                    item {
-                        SectionLabel(text = "সহকারী শিক্ষকবৃন্দ")
-                    }
+                    item { SectionLabel(text = "সহকারী শিক্ষকবৃন্দ · ${others.size} জন") }
                 }
                 items(others, key = { it.id }) { teacher ->
                     AssistantTeacherCard(teacher = teacher) {
@@ -150,32 +148,28 @@ fun TeachersScreen(
 }
 
 @Composable
-private fun HeadTeacherCard(teacher: Teacher, onCall: () -> Unit) {
+private fun HeadTeacherHero(teacher: Teacher, onCall: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(
+            topStart = 24.dp,
+            topEnd = 24.dp,
+            bottomStart = 60.dp,
+            bottomEnd = 24.dp
+        ),
         elevation = CardDefaults.cardElevation(defaultElevation = 6.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(
-                    Brush.linearGradient(
-                        listOf(
-                            Color(0xFF0D2E6E),
-                            Color(0xFF1565C0),
-                            Color(0xFF1976D2)
-                        )
-                    )
-                )
+                .background(Brush.linearGradient(listOf(BrandPrimary, BrandPrimaryDark)))
         ) {
-            // Decorative circle in the corner
+            // Decorative cutout
             Box(
                 modifier = Modifier
                     .size(150.dp)
                     .align(Alignment.TopEnd)
-                    .padding(top = 0.dp)
                     .clip(CircleShape)
                     .background(Color.White.copy(alpha = 0.07f))
             )
@@ -185,34 +179,37 @@ private fun HeadTeacherCard(teacher: Teacher, onCall: () -> Unit) {
                     .fillMaxWidth()
                     .padding(20.dp)
             ) {
-                // Badge: প্রধান শিক্ষক
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Color.White.copy(alpha = 0.2f))
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                ) {
-                    Icon(
-                        Icons.Rounded.Star,
-                        contentDescription = null,
-                        tint = Color(0xFFFFD54F),
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Spacer(Modifier.size(6.dp))
-                    Text(
-                        text = "প্রধান শিক্ষক",
-                        color = Color.White,
-                        fontFamily = BanglaFont,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.sp
-                    )
+                // "Head Teacher" badge
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color.White.copy(alpha = 0.22f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                Icons.Rounded.Star,
+                                contentDescription = null,
+                                tint = Color(0xFFFFD54F),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            Spacer(Modifier.size(6.dp))
+                            Text(
+                                "প্রধান শিক্ষক",
+                                color = Color.White,
+                                fontFamily = BanglaFont,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
                 }
                 Spacer(Modifier.height(14.dp))
-
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AvatarBubble(size = 84.dp, ringTint = Color(0xFFFFD54F))
-                    Spacer(Modifier.size(16.dp))
+                    AvatarBubble(size = 88.dp, ringTint = Color(0xFFFFD54F))
+                    Spacer(Modifier.size(14.dp))
                     Column(modifier = Modifier.padding(end = 4.dp)) {
                         Text(
                             text = teacher.name,
@@ -235,26 +232,16 @@ private fun HeadTeacherCard(teacher: Teacher, onCall: () -> Unit) {
                         )
                     }
                 }
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    if (!teacher.phone.isNullOrBlank()) {
-                        ContactPill(
-                            icon = Icons.Rounded.Phone,
-                            label = teacher.phone,
-                            onClick = onCall
-                        )
+                Spacer(Modifier.height(14.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    teacher.phone?.let {
+                        ContactPill(Icons.Rounded.Phone, it, onClick = onCall)
                     }
-                    if (!teacher.email.isNullOrBlank()) {
-                        ContactPill(
-                            icon = Icons.Rounded.Email,
-                            label = teacher.email,
-                            onClick = { /* future: mailto */ }
-                        )
+                    teacher.email?.let {
+                        ContactPill(Icons.Outlined.Email, it) { /* future mailto */ }
                     }
                 }
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
@@ -264,45 +251,93 @@ private fun HeadTeacherCard(teacher: Teacher, onCall: () -> Unit) {
 private fun AssistantTeacherCard(teacher: Teacher, onCall: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(14.dp)
         ) {
-            AvatarBubble(size = 56.dp, ringTint = Color(0xFF1565C0))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = teacher.name,
-                    fontFamily = BanglaFont,
-                    fontWeight = FontWeight.SemiBold,
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Text(
-                    text = "${teacher.designation} • ${teacher.subject}",
-                    fontFamily = BanglaFont,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
-                )
-                if (!teacher.phone.isNullOrBlank()) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    Surface(
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.13f),
+                        modifier = Modifier.size(60.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Outlined.Person,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(30.dp)
+                            )
+                        }
+                    }
+                    // Subject pill at the bottom of the avatar
+                    Surface(
+                        shape = RoundedCornerShape(8.dp),
+                        color = MaterialTheme.colorScheme.secondary,
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 6.dp, y = 4.dp)
+                    ) {
+                        Text(
+                            teacher.subject.take(3),
+                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                            color = Color.Black,
+                            fontFamily = BanglaFont,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 10.sp
+                        )
+                    }
+                }
+                Spacer(Modifier.size(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = teacher.phone,
+                        text = teacher.name,
                         fontFamily = BanglaFont,
-                        style = MaterialTheme.typography.bodySmall
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.sp
+                    )
+                    Text(
+                        text = teacher.designation,
+                        fontFamily = BanglaFont,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = "বিষয়: ${teacher.subject}",
+                        fontFamily = BanglaFont,
+                        fontSize = 11.sp,
+                        color = MaterialTheme.colorScheme.primary,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
-            if (!teacher.phone.isNullOrBlank()) {
-                IconButton(onClick = onCall) {
-                    Icon(
-                        Icons.Rounded.Phone,
-                        contentDescription = "Call",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+            // Action chips row
+            if (!teacher.phone.isNullOrBlank() || !teacher.email.isNullOrBlank()) {
+                Spacer(Modifier.height(12.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    teacher.phone?.takeIf { it.isNotBlank() }?.let {
+                        ContactChip(
+                            icon = Icons.Rounded.Phone,
+                            label = it,
+                            color = MaterialTheme.colorScheme.primary,
+                            onClick = onCall
+                        )
+                    }
+                    teacher.email?.takeIf { it.isNotBlank() }?.let {
+                        ContactChip(
+                            icon = Icons.Outlined.Email,
+                            label = it,
+                            color = MaterialTheme.colorScheme.tertiary,
+                            onClick = { /* future mailto */ }
+                        )
+                    }
                 }
             }
         }
@@ -310,7 +345,7 @@ private fun AssistantTeacherCard(teacher: Teacher, onCall: () -> Unit) {
 }
 
 @Composable
-private fun AvatarBubble(size: androidx.compose.ui.unit.Dp, ringTint: Color) {
+private fun AvatarBubble(size: Dp, ringTint: Color) {
     Surface(
         shape = CircleShape,
         color = Color.White.copy(alpha = 0.18f),
@@ -329,11 +364,7 @@ private fun AvatarBubble(size: androidx.compose.ui.unit.Dp, ringTint: Color) {
 }
 
 @Composable
-private fun ContactPill(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    onClick: () -> Unit
-) {
+private fun ContactPill(icon: ImageVector, label: String, onClick: () -> Unit) {
     Surface(
         shape = RoundedCornerShape(20.dp),
         color = Color.White.copy(alpha = 0.18f),
@@ -346,11 +377,40 @@ private fun ContactPill(
             Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(14.dp))
             Spacer(Modifier.size(6.dp))
             Text(
-                text = label,
+                label,
                 color = Color.White,
-                fontSize = 12.sp,
                 fontFamily = BanglaFont,
-                fontWeight = FontWeight.Medium
+                fontWeight = FontWeight.Medium,
+                fontSize = 12.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun ContactChip(
+    icon: ImageVector,
+    label: String,
+    color: Color,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = color.copy(alpha = 0.12f),
+        onClick = onClick
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(14.dp))
+            Spacer(Modifier.size(6.dp))
+            Text(
+                label,
+                color = color,
+                fontFamily = BanglaFont,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 11.sp
             )
         }
     }
@@ -361,8 +421,9 @@ private fun SectionLabel(text: String) {
     Text(
         text = text,
         fontFamily = BanglaFont,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.padding(top = 12.dp, bottom = 4.dp)
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 13.sp,
+        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
+        modifier = Modifier.padding(top = 8.dp, start = 4.dp)
     )
 }
